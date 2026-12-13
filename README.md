@@ -3,7 +3,6 @@
 Lab de SOC monté sous VMware :une PME fictive  avec son Active Directory, son réseau segmenté en VLAN et un FortiGate, supervisée par Wazuh.
 
 
-![Architecture](docs/schema-architecture.png)
 
 ## Ce qu'il y a dans le lab
 
