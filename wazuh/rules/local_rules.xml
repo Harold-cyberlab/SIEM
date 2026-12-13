@@ -1,0 +1,262 @@
+<!--
+  Règles de détection personnalisées - lab SOC Transports Lemaire
+  À placer dans /var/ossec/etc/rules/local_rules.xml sur WAZUH01
+  puis : systemctl restart wazuh-manager
+
+  Plage d'ID réservée au lab : 100100 - 100199
+  Chaque règle est testée avec /var/ossec/bin/wazuh-logtest avant mise en production
+  (voir docs/itil/gestion-changements-regles.md).
+
+  Les règles s'accrochent aux groupes du ruleset Wazuh (windows, fortigate)
+  plutôt qu'à des ID précis, pour rester compatibles entre versions.
+-->
+
+<!-- ===================== Authentification Windows / AD ===================== -->
+<group name="lab,windows,authentication,">
+
+  <!-- Echec d'ouverture de session (base pour les corrélations) -->
+  <rule id="100100" level="3">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4625$</field>
+    <description>Echec de connexion pour $(win.eventdata.targetUserName) depuis $(win.eventdata.ipAddress)</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- Brute force : 8 échecs en 2 minutes depuis la même IP -->
+  <rule id="100101" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100100</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Brute force probable depuis $(win.eventdata.ipAddress) (8 échecs en 2 min)</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>brute_force,</group>
+  </rule>
+
+  <!-- Password spraying : même IP, comptes différents -->
+  <rule id="100102" level="10" frequency="6" timeframe="300">
+    <if_matched_sid>100100</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <different_field>win.eventdata.targetUserName</different_field>
+    <description>Password spraying depuis $(win.eventdata.ipAddress) (6 comptes différents en 5 min)</description>
+    <mitre>
+      <id>T1110.003</id>
+    </mitre>
+    <group>brute_force,</group>
+  </rule>
+
+  <!-- Connexion réussie (réseau ou RDP) -->
+  <rule id="100103" level="3">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^3$|^10$</field>
+    <description>Connexion réussie de $(win.eventdata.targetUserName) depuis $(win.eventdata.ipAddress)</description>
+    <group>authentication_success,</group>
+  </rule>
+
+  <!-- Connexion réussie juste après un brute force : compte probablement compromis -->
+  <rule id="100104" level="13" timeframe="600">
+    <if_sid>100103</if_sid>
+    <if_matched_sid>100101</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Connexion réussie après brute force depuis $(win.eventdata.ipAddress) : compte $(win.eventdata.targetUserName) probablement compromis</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1078</id>
+    </mitre>
+    <group>compromise,</group>
+  </rule>
+
+  <!-- Verrouillage de compte -->
+  <rule id="100105" level="8">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4740$</field>
+    <description>Compte AD verrouillé : $(win.eventdata.targetUserName)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- Connexion d'un compte admin en dehors des heures ouvrées (20h-7h) -->
+  <rule id="100106" level="9">
+    <if_sid>100103</if_sid>
+    <field name="win.eventdata.targetUserName">^adm-</field>
+    <time>8 pm - 7 am</time>
+    <description>Connexion du compte d'administration $(win.eventdata.targetUserName) hors heures ouvrées</description>
+    <mitre>
+      <id>T1078.002</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<!-- ===================== Comptes et groupes AD ===================== -->
+<group name="lab,windows,account_management,">
+
+  <rule id="100110" level="6">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4720$</field>
+    <description>Nouveau compte AD créé : $(win.eventdata.targetUserName) par $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1136.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Ajout dans un groupe privilégié (global, local ou universel) -->
+  <rule id="100111" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4728$|^4732$|^4756$</field>
+    <field name="win.eventdata.targetUserName">Admins du domaine|Domain Admins|Administrateurs|Administrators|Admins de l'entreprise|Enterprise Admins</field>
+    <description>Ajout de $(win.eventdata.memberName) au groupe privilégié $(win.eventdata.targetUserName) par $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+    <group>privilege_escalation,</group>
+  </rule>
+
+  <!-- Effacement du journal de sécurité -->
+  <rule id="100112" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^1102$</field>
+    <description>Journal de sécurité effacé sur $(win.system.computer) par $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+    <group>defense_evasion,</group>
+  </rule>
+
+</group>
+
+<!-- ===================== Sysmon / PowerShell ===================== -->
+<group name="lab,windows,sysmon,">
+
+  <rule id="100120" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.providerName">^Microsoft-Windows-Sysmon$</field>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\powershell\.exe$|\\pwsh\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s-(e|en|enc|encodedcommand)\s</field>
+    <description>PowerShell lancé avec une commande encodée sur $(win.system.computer)</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+  </rule>
+
+  <rule id="100121" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.providerName">^Microsoft-Windows-Sysmon$</field>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\(winword|excel|powerpnt|outlook)\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|cmd|wscript|cscript|mshta|rundll32)\.exe$</field>
+    <description>Office a lancé un interpréteur ($(win.eventdata.image)) : macro malveillante possible</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Accès à la mémoire de LSASS (vol d'identifiants) -->
+  <rule id="100122" level="14">
+    <if_group>windows</if_group>
+    <field name="win.system.providerName">^Microsoft-Windows-Sysmon$</field>
+    <field name="win.system.eventID">^10$</field>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\lsass\.exe$</field>
+    <field name="win.eventdata.sourceImage" type="pcre2" negate="yes">(?i)\\(MsMpEng|svchost|wininit|csrss|lsm|wmiprvse)\.exe$</field>
+    <description>Accès suspect à LSASS par $(win.eventdata.sourceImage)</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+    <group>credential_access,</group>
+  </rule>
+
+</group>
+
+<!-- ===================== FortiGate ===================== -->
+<group name="lab,fortigate,">
+
+  <!-- Base : trafic refusé -->
+  <rule id="100130" level="3">
+    <if_group>fortigate</if_group>
+    <field name="action">^deny$</field>
+    <description>FortiGate : trafic refusé $(srcip) vers $(dstip):$(dstport)</description>
+  </rule>
+
+  <!-- Scan de ports : 20 refus vers des ports différents en 1 minute -->
+  <rule id="100131" level="10" frequency="20" timeframe="60">
+    <if_matched_sid>100130</if_matched_sid>
+    <same_srcip />
+    <different_field>dstport</different_field>
+    <description>FortiGate : scan de ports probable depuis $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>recon,</group>
+  </rule>
+
+  <!-- Echecs de connexion à l'interface d'admin du FortiGate -->
+  <rule id="100132" level="10" frequency="5" timeframe="120">
+    <if_group>fortigate</if_group>
+    <match>login failed|Administrator .* login failed</match>
+    <same_srcip />
+    <description>FortiGate : 5 échecs de connexion admin depuis $(srcip)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<!-- ===================== SSH (serveurs Linux) ===================== -->
+<!--
+  Cible : WAZUH01 et tout serveur Linux. Wazuh décode déjà sshd via ses
+  décodeurs intégrés ; on s'accroche au groupe "sshd" du ruleset officiel
+  pour relever le niveau, ajouter le lien ATT&CK et une corrélation propre au lab.
+-->
+<group name="lab,syslog,sshd,">
+
+  <!-- Echec d'authentification SSH (mot de passe ou utilisateur invalide) -->
+  <rule id="100140" level="5">
+    <if_group>authentication_failed</if_group>
+    <if_sid>5710,5716,5720,5760</if_sid>
+    <description>SSH : échec d'authentification pour $(srcuser) depuis $(srcip)</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- Brute force SSH : 8 échecs en 2 minutes depuis la même IP -->
+  <rule id="100141" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100140</if_matched_sid>
+    <same_srcip />
+    <description>Brute force SSH probable depuis $(srcip) (8 échecs en 2 min)</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>brute_force,</group>
+  </rule>
+
+  <!-- Tentatives répétées sur des comptes inexistants (root, admin, test...) -->
+  <rule id="100142" level="10" frequency="6" timeframe="120">
+    <if_matched_sid>100140</if_matched_sid>
+    <same_srcip />
+    <different_field>srcuser</different_field>
+    <description>SSH : balayage de comptes depuis $(srcip) (plusieurs utilisateurs testés)</description>
+    <mitre>
+      <id>T1110.003</id>
+    </mitre>
+    <group>brute_force,</group>
+  </rule>
+
+  <!-- Connexion SSH réussie juste après un brute force : compte compromis -->
+  <rule id="100143" level="13" timeframe="600">
+    <if_group>authentication_success</if_group>
+    <if_matched_sid>100141</if_matched_sid>
+    <same_srcip />
+    <description>Connexion SSH réussie après brute force depuis $(srcip) : compte $(dstuser) probablement compromis</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1078</id>
+    </mitre>
+    <group>compromise,</group>
+  </rule>
+
+</group>
