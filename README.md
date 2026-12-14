@@ -1,8 +1,9 @@
 # SIEM - Supervision de sécurité d'une PME avec Wazuh
 
-Lab de SOC monté sous VMware :une PME fictive  avec son Active Directory, son réseau segmenté en VLAN et un FortiGate, supervisée par Wazuh.
+Lab de SOC monté sous VMware : une PME fictive (Transports Lemaire, ~60 salariés) avec son Active Directory, son réseau segmenté en VLAN et un FortiGate, supervisée par Wazuh.
+L'idée était d'aller au-delà de « installer Wazuh » : écrire mes propres règles, les tester avec de vraies attaques, et organiser le traitement des alertes comme dans un SOC (processus ITIL, priorités, SLA, playbooks).
 
-
+![Architecture](docs/schema-SIEM-switch.png)
 
 ## Ce qu'il y a dans le lab
 
