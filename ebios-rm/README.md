@@ -1,6 +1,6 @@
-# Analyse de risques EBIOS Risk Manager — Transports Lemaire
+# Analyse de risques EBIOS Risk Manager 
 
-Analyse de risques menée selon la méthode **EBIOS Risk Manager** (ANSSI), appliquée à la PME fictive **Transports Lemaire** (≈60 salariés), déjà utilisée comme support du projet SIEM de ce dépôt.
+Analyse de risques menée selon la méthode **EBIOS Risk Manager** (ANSSI), appliquée à  mon projet SIEM 
 
 L'intérêt de ce projet : relier la **gouvernance du risque** (EBIOS RM) à la **détection technique** (règles Wazuh du SIEM). Les scénarios opérationnels de l'Atelier 4 correspondent directement aux règles de détection écrites dans [`../wazuh/rules/local_rules.xml`](../wazuh/rules/local_rules.xml).
 
