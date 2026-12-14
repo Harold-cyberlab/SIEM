@@ -1,6 +1,6 @@
 # SIEM - Supervision de sécurité d'une PME avec Wazuh
 
-Lab de SOC monté sous VMware : une PME fictive avec son Active Directory, son réseau segmenté en VLAN et un FortiGate, supervisée par Wazuh.
+Lab de SOC monté sous VMware : une PME fictive (Transports Lemaire, ~60 salariés) avec son Active Directory, son réseau segmenté en VLAN et un FortiGate, supervisée par Wazuh.
 L'idée était d'aller au-delà de « installer Wazuh » : écrire mes propres règles, les tester avec de vraies attaques, et organiser le traitement des alertes comme dans un SOC (processus ITIL, priorités, SLA, playbooks).
 
 ![Architecture](docs/schema-SIEM-switch.png)
@@ -35,12 +35,14 @@ Détails : [plan d'adressage, matrice des flux et sources de logs](docs/architec
 | 100112 | Journal de sécurité effacé | T1070.001 | 12 |
 | 100120 | PowerShell avec commande encodée (Sysmon) | T1059.001 | 10 |
 | 100121 | Office qui lance un interpréteur (macro) | T1566.001 | 12 |
+| 100122 | Accès à la mémoire de LSASS | T1003.001 | 14 |
 | 100131 | Scan de ports vu par le FortiGate | T1046 | 10 |
 | 100132 | Échecs de connexion admin sur le FortiGate | T1110 | 10 |
 | 100141 | Brute force SSH (8 échecs en 2 min, même IP) | T1110.001 | 10 |
 | 100142 | SSH : balayage de comptes depuis une IP | T1110.003 | 10 |
 | 100143 | Connexion SSH réussie après brute force | T1078 | 13 |
 
+Réponse active : l'IP à l'origine d'un brute force est bloquée 10 minutes sur la machine visée — `netsh` sur Windows (RDP), `firewall-drop`/iptables sur Linux (SSH) — sauf le poste d'admin et le serveur Wazuh (liste blanche).
 
 ## Organisation du SOC (ITIL 4)
 
@@ -72,6 +74,12 @@ Commandes, règles attendues et tableau de résultats : [`simulations/scenarios.
 
 *Captures et indicateurs de la campagne de tests en cours d'ajout.*
 
+## Analyse de risques — EBIOS RM (GRC)
+
+En complément de la détection, une analyse de risques selon la méthode **EBIOS Risk Manager** (ANSSI) a été menée sur la même entreprise. Les scénarios opérationnels qu'elle identifie (ransomware, compromission de l'AD, exfiltration) correspondent directement aux règles de détection de ce SIEM : l'analyse relie ainsi la **gouvernance du risque** à la **détection technique**.
+
+Les 5 ateliers (cadrage, sources de risque, scénarios stratégiques, scénarios opérationnels, traitement) et le registre des risques : [`ebios-rm/`](ebios-rm/).
+
 ## Arborescence
 
 ```
@@ -91,6 +99,7 @@ active-directory/
   strategie-audit-gpo.md     paramètres d'audit appliqués par GPO
 simulations/scenarios.md     attaques, règles attendues, résultats
 captures/                    captures d'écran du lab
+ebios-rm/                    analyse de risques EBIOS RM + registre des risques
 ```
 
 ## Limites et suites possibles
