@@ -1,9 +1,4 @@
-# Architecture du lab
-
-## Contexte
-
-L'entreprise simulée est une PME de transport, **Transports Lemaire**, avec une soixantaine de salariés répartis entre la direction, la comptabilité, l'exploitation et un petit service informatique.
-Le SI tient sur un domaine Active Directory, quelques postes Windows et un accès Internet protégé par un FortiGate.
+# 
 
 Le but du lab : mettre en place une supervision de sécurité centralisée avec Wazuh, la tester avec des attaques réelles, et organiser le traitement des alertes comme le ferait un petit SOC.
 
@@ -19,7 +14,7 @@ Le but du lab : mettre en place une supervision de sécurité centralisée avec 
 | PC02 | Windows 10 | Poste utilisateur (exploitation) | 30 | DHCP |
 | KALI | Kali Linux | Machine d'attaque (simule un poste compromis) | 99 | 10.10.99.50 |
 
-Ressources conseillées pour WAZUH01 : 4 vCPU, 8 Go de RAM, 50 Go de disque. En dessous, l'indexer devient très lent.
+
 
 ## Segmentation (VLAN)
 
@@ -75,4 +70,4 @@ Le dashboard Wazuh n'est accessible que depuis le VLAN ADMIN : un utilisateur st
 | WAZUH01 | Local | auth.log, syslog |
 | FortiGate | Syslog | Trafic (accept/deny), événements système, VPN, connexions admin |
 
-Point important : tous les équipements se synchronisent sur DC01 en NTP. Sans heure commune, impossible de corréler un événement FortiGate avec un événement Windows.
+
