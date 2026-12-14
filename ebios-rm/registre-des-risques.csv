@@ -1,0 +1,4 @@
+Ref;Scenario;Evenement_redoute;Source_de_risque;Gravite;Vraisemblance;Niveau_de_risque;Strategie;Mesures_principales
+SO1;Ransomware via hameconnage;ER3 Chiffrement/destruction des donnees;Cybercriminel (gain financier);G4;V3;Critique;Reduction;MFA + anti-phishing + sensibilisation + EDR + sauvegardes isolees + detection SIEM
+SO2;Compromission de l'AD via prestataire;ER4 Prise de controle de l'AD;Cybercriminel (via ecosysteme);G4;V2;Eleve;Reduction;Comptes prestataires temporaires + MFA + comptes admin separes + detection brute force/elevation
+SO3;Exfiltration de donnees clients;ER2 Fuite de donnees clients;Cybercriminel (revente de donnees);G3;V2;Eleve;Reduction;Reduction surface exposee + revue configurations + cloisonnement + detection des scans
