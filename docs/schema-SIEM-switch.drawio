@@ -24,7 +24,6 @@
         <mxCell id="l20" value="accès VLAN 20" style="endArrow=none;html=1;fontSize=9;fontColor=#64748b;" edge="1" parent="1" source="sw" target="v20"><mxGeometry relative="1" as="geometry"/></mxCell>
         <mxCell id="l30" value="accès VLAN 30" style="endArrow=none;html=1;fontSize=9;fontColor=#64748b;" edge="1" parent="1" source="sw" target="v30"><mxGeometry relative="1" as="geometry"/></mxCell>
         <mxCell id="l99" value="accès VLAN 99" style="endArrow=none;html=1;fontSize=9;fontColor=#64748b;" edge="1" parent="1" source="sw" target="v99"><mxGeometry relative="1" as="geometry"/></mxCell>
-        <mxCell id="lg" value="Un seul lien trunk 802.1Q entre le switch et le FortiGate porte tous les VLAN. Le FortiGate route entre eux via des sous-interfaces. Logs : agents Wazuh (TCP 1514) et FortiGate (syslog UDP 514) vers WAZUH01. NTP commun sur DC01." style="text;html=1;fontSize=10;fontColor=#475569;align=left;" vertex="1" parent="1"><mxGeometry x="40" y="550" width="1010" height="40" as="geometry"/></mxCell>
       </root>
     </mxGraphModel>
   </diagram>
